@@ -21,9 +21,9 @@ st.markdown("""
     <style>
     /* Modern color palette - slate, indigo, zinc */
     :root {
-        --primary: #4f46e5;
-        --primary-light: #6366f1;
-        --primary-dark: #4338ca;
+        --primary: #4338ca;
+        --primary-light: #5b5fe8;
+        --primary-dark: #312e81;
         --surface: #ffffff;
         --surface-secondary: #f8fafc;
         --border: #e2e8f0;
@@ -105,7 +105,7 @@ st.markdown("""
     /* Button styling */
     .stButton > button {
         background-color: var(--primary) !important;
-        color: white !important;
+        color: #ffffff !important;
         border: none !important;
         border-radius: 0.5rem !important;
         font-weight: 500 !important;
@@ -120,8 +120,8 @@ st.markdown("""
         box-shadow: 0 4px 6px rgba(79, 70, 229, 0.1) !important;
     }
     
-    .stButton > button > div > p {
-        color: white !important;
+    .stButton > button * {
+        color: #ffffff !important;
         font-weight: 500 !important;
     }
     
