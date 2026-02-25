@@ -1,0 +1,25 @@
+services:
+  agentic-db:
+    build: .
+    ports:
+      - "8502:8501"
+      - "8001:8000"
+    environment:
+      - GEMINI_API_KEY=${GEMINI_API_KEY}
+      - API_URL=http://api:8000
+      - JAVA_HOME=/usr/lib/jvm/java-17-openjdk-arm64
+      - PATH=/usr/lib/jvm/java-17-openjdk-arm64/bin:$PATH
+    volumes:
+      - .:/app
+    command: streamlit run streamlit_app.py
+  api:
+    build: .
+    command: uvicorn api.server:app --host 0.0.0.0 --port 8000
+    ports:
+      - "8000:8000"
+    environment:
+      - GEMINI_API_KEY=${GEMINI_API_KEY}
+      - JAVA_HOME=/usr/lib/jvm/java-17-openjdk-arm64
+      - PATH=/usr/lib/jvm/java-17-openjdk-arm64/bin:$PATH
+    volumes:
+      - .:/app
