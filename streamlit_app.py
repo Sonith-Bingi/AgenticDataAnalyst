@@ -316,8 +316,14 @@ st.markdown("""
     </style>
 """, unsafe_allow_html=True)
 
-# Use localhost for local development, or set API_URL env var for Docker Compose
+# Use localhost for local development, or set API_URL env var for deployment
 API_URL = os.getenv("API_URL", "http://localhost:8000")
+
+def _api_unreachable_message(api_url: str) -> str:
+    return (
+        f"Cannot reach API at {api_url}. "
+        "Set API_URL to your backend URL in Streamlit secrets or environment."
+    )
 
 # Initialize session state
 if 'query_history' not in st.session_state:
@@ -496,6 +502,8 @@ with tab1:
                         
                 else:
                     st.error(f"Analysis failed: {response.text}")
+            except requests.exceptions.ConnectionError:
+                st.error(_api_unreachable_message(API_URL))
             except requests.exceptions.Timeout:
                 st.error("Request timed out. Please try a simpler query.")
             except Exception as e:
@@ -548,20 +556,28 @@ with tab2:
                         files = {"file": (uploaded_file.name, f, "text/csv")}
                         data = {"table_name": table_name}
                         headers = {"Authorization": f"Bearer {auth_token}"}
-                        response = requests.post(
-                            f"{API_URL}/upload_csv",
-                            files=files,
-                            data=data,
-                            headers=headers
-                        )
-                        
-                        if response.status_code == 200:
-                            if table_name not in st.session_state.uploaded_tables:
-                                st.session_state.uploaded_tables.append(table_name)
-                            st.session_state[f"preview_{uploaded_file.name}"] = df
-                            st.success(f"{uploaded_file.name} uploaded as '{table_name}'")
-                        else:
-                            st.error(f"Failed to upload {uploaded_file.name}")
+                        try:
+                            response = requests.post(
+                                f"{API_URL}/upload_csv",
+                                files=files,
+                                data=data,
+                                headers=headers,
+                                timeout=60
+                            )
+
+                            if response.status_code == 200:
+                                if table_name not in st.session_state.uploaded_tables:
+                                    st.session_state.uploaded_tables.append(table_name)
+                                st.session_state[f"preview_{uploaded_file.name}"] = df
+                                st.success(f"{uploaded_file.name} uploaded as '{table_name}'")
+                            else:
+                                st.error(f"Failed to upload {uploaded_file.name}")
+                        except requests.exceptions.ConnectionError:
+                            st.error(_api_unreachable_message(API_URL))
+                        except requests.exceptions.Timeout:
+                            st.error("Upload timed out. Please try a smaller file.")
+                        except Exception as e:
+                            st.error(f"Upload error: {str(e)}")
             
             with col2:
                 # Show preview button
