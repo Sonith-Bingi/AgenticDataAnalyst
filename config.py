@@ -1,4 +1,5 @@
 from pydantic_settings import BaseSettings
+from pydantic import ConfigDict
 
 class Settings(BaseSettings):
     gemini_api_key: str
@@ -8,6 +9,4 @@ class Settings(BaseSettings):
     model_version: str = "gemini-2.5-pro"
     max_sql_attempts: int = 3
 
-    class Config:
-        env_file = ".env"
-        case_sensitive = False
+    model_config = ConfigDict(env_file=".env", case_sensitive=False)
