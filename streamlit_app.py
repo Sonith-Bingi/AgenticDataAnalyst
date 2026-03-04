@@ -571,7 +571,8 @@ with tab2:
                                 st.session_state[f"preview_{uploaded_file.name}"] = df
                                 st.success(f"{uploaded_file.name} uploaded as '{table_name}'")
                             else:
-                                st.error(f"Failed to upload {uploaded_file.name}")
+                                error_detail = response.text if response.text else f"HTTP {response.status_code}"
+                                st.error(f"Failed to upload {uploaded_file.name}: {error_detail}")
                         except requests.exceptions.ConnectionError:
                             st.error(_api_unreachable_message(API_URL))
                         except requests.exceptions.Timeout:
