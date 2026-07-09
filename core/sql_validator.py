@@ -1,21 +1,69 @@
 import sqlglot
+from sqlglot import exp
+
+FORBIDDEN_EXPRESSIONS = (
+    exp.Insert, exp.Update, exp.Delete, exp.Drop, exp.Alter,
+    exp.Create, exp.Grant, exp.Command,
+)
+
 
 class SQLValidator:
     @staticmethod
-    def is_safe_query(sql: str) -> bool:
+    def validate_and_qualify(sql: str, table_map: dict, max_rows: int = 1000, dialect: str = "spark") -> str:
+        """
+        Parses `sql`, rejects anything other than a single read-only SELECT,
+        rewrites logical table names to their tenant-scoped physical names,
+        and caps the result size with a LIMIT clause.
+
+        `table_map` is the caller's own logical_name -> physical_table_name
+        mapping, so a query can only ever touch tables the caller registered
+        (a query can't reference another tenant's table because it's simply
+        not in the map).
+
+        Raises ValueError if the query is unsafe, malformed, or references a
+        table outside `table_map`.
+        """
         try:
-            parsed = sqlglot.parse_one(sql)
-            # Only allow SELECT root node
-            if parsed and parsed.key.upper() == "SELECT":
-                # Check for forbidden statements in AST
-                forbidden = {"INSERT", "UPDATE", "DELETE", "DROP", "ALTER", "TRUNCATE", "GRANT"}
-                for node in parsed.walk():
-                    if node.key.upper() in forbidden:
-                        return False
-                return True
-            return False
-        except Exception:
-            return False
+            statements = [s for s in sqlglot.parse(sql, read=dialect) if s is not None]
+        except Exception as e:
+            raise ValueError(f"Could not parse SQL: {e}")
+
+        if len(statements) != 1:
+            raise ValueError("Only a single SELECT statement is allowed.")
+
+        tree = statements[0]
+        if not isinstance(tree, exp.Select):
+            raise ValueError("Only SELECT queries are allowed.")
+
+        for node in tree.walk():
+            if isinstance(node, FORBIDDEN_EXPRESSIONS):
+                raise ValueError(f"'{type(node).__name__}' is not allowed in analyst queries.")
+
+        cte_names = {cte.alias_or_name for cte in tree.find_all(exp.CTE)}
+        for table in tree.find_all(exp.Table):
+            logical_name = table.name
+            if logical_name in cte_names:
+                continue
+            if logical_name not in table_map:
+                raise ValueError(
+                    f"Unknown table '{logical_name}'. Available tables: {', '.join(table_map) or '(none uploaded)'}"
+                )
+            table.set("this", exp.to_identifier(table_map[logical_name]))
+            table.set("db", None)
+            table.set("catalog", None)
+
+        existing_limit = tree.args.get("limit")
+        if existing_limit is None:
+            tree = tree.limit(max_rows)
+        else:
+            try:
+                requested = int(existing_limit.expression.this)
+                if requested > max_rows:
+                    tree.set("limit", exp.Limit(expression=exp.Literal.number(max_rows)))
+            except Exception:
+                tree.set("limit", exp.Limit(expression=exp.Literal.number(max_rows)))
+
+        return tree.sql(dialect=dialect)
 
     @staticmethod
     def get_columns(sql: str) -> set:

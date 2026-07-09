@@ -52,13 +52,17 @@ secrets.toml
 
 # API Keys and credentials
 GEMINI_API_KEY
-GROQ_API_KEY
 .secrets
 
 # Data uploads
 persistent_uploads/
 uploads/
 *.csv
+
+# SQLite storage (tenant uploads + session history)
+*.db
+*.db-wal
+*.db-shm
 
 # Logs
 *.log
@@ -72,3 +76,7 @@ Thumbs.db
 *.tmp
 *.swp
 *~
+
+# Test artifacts
+.pytest_cache/
+.coverage

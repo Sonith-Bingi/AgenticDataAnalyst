@@ -1,0 +1,18 @@
+# Everything needed to run the test suite in tests/ — deliberately does NOT
+# include pyspark/pyarrow. tests/conftest.py installs a stub into
+# sys.modules before any app module is imported, so the real pyspark
+# package (a large, slow install) is never actually needed to run these
+# tests. See tests/conftest.py's module docstring for why Spark is stubbed
+# rather than run for real in this suite.
+streamlit>=1.28.0
+pandas>=2.0.0
+openpyxl>=3.1.0
+requests>=2.31.0
+httpx>=0.25.0
+sqlglot>=23.0.0
+pydantic>=2.0.0
+pydantic-settings>=2.0.0
+fastapi>=0.104.0
+uvicorn[standard]>=0.24.0
+python-multipart>=0.0.6
+pytest>=7.4.0

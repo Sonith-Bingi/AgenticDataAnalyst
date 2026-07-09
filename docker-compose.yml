@@ -6,6 +6,7 @@ services:
       - "8001:8000"
     environment:
       - GEMINI_API_KEY=${GEMINI_API_KEY}
+      - AUTH_TOKEN=${API_TOKENS}
       - API_URL=http://api:8000
       - JAVA_HOME=/usr/lib/jvm/java-17-openjdk-arm64
       - PATH=/usr/lib/jvm/java-17-openjdk-arm64/bin:$PATH
@@ -19,6 +20,7 @@ services:
       - "8000:8000"
     environment:
       - GEMINI_API_KEY=${GEMINI_API_KEY}
+      - API_TOKENS=${API_TOKENS}
       - JAVA_HOME=/usr/lib/jvm/java-17-openjdk-arm64
       - PATH=/usr/lib/jvm/java-17-openjdk-arm64/bin:$PATH
     volumes:
