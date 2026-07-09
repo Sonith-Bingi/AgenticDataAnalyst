@@ -12,13 +12,15 @@ class SQLValidator:
     def validate_and_qualify(sql: str, table_map: dict, max_rows: int = 1000, dialect: str = "spark") -> str:
         """
         Parses `sql`, rejects anything other than a single read-only SELECT,
-        rewrites logical table names to their tenant-scoped physical names,
-        and caps the result size with a LIMIT clause.
+        rewrites logical table names to their physical names, and caps the
+        result size with a LIMIT clause.
 
-        `table_map` is the caller's own logical_name -> physical_table_name
-        mapping, so a query can only ever touch tables the caller registered
-        (a query can't reference another tenant's table because it's simply
-        not in the map).
+        `table_map` is logical_name -> physical_table_name, so a query can
+        only ever touch tables that were actually registered (a query can't
+        reference a table someone hallucinated or never uploaded, since
+        it's simply not in the map) -- this is what stops a made-up or
+        unregistered table name from ever reaching Spark, not just a prompt
+        instruction.
 
         Raises ValueError if the query is unsafe, malformed, or references a
         table outside `table_map`.

@@ -25,7 +25,7 @@ class Settings(BaseSettings):
     model_version: str = "gemini-2.5-pro"
     max_sql_attempts: int = 3
     max_result_rows: int = 1000
-    # SQLite file for tenant uploads + session history. Mount this path (and
+    # SQLite file for uploads + session history. Mount this path (and
     # PERSIST_DIR in api/server.py) on a persistent volume/disk to survive
     # process restarts; otherwise it's recreated fresh each time, same as
     # today's in-memory dicts.
@@ -43,16 +43,17 @@ class Settings(BaseSettings):
     # fraction of rows for type inference (trades some accuracy for speed).
     # None preserves the default full-scan behavior.
     csv_schema_sample_ratio: Optional[float] = None
-    # Per-tenant sliding-window rate limit applied to /analyze and
-    # /upload_csv — the two resource-heavy endpoints (LLM calls, Spark,
-    # disk I/O). One token spamming requests can't starve every other
-    # tenant sharing this process.
+    # Sliding-window rate limit applied to /analyze and /upload_csv — the
+    # two resource-heavy endpoints (LLM calls, Spark, disk I/O). A single
+    # shared budget for the whole deployment (there's no per-user identity
+    # here), so a runaway client can't burn through the LLM API budget
+    # unchecked.
     rate_limit_requests: int = 20
     rate_limit_window_seconds: float = 60.0
     # Caches (question -> SQL + result) for standalone questions only (no
-    # conversation history), keyed per tenant, normalized on whitespace/case.
-    # Invalidated whenever that tenant uploads/re-uploads any table, so a
-    # cached answer can't silently go stale against changed data.
+    # conversation history), normalized on whitespace/case. Invalidated
+    # whenever any table is uploaded/re-uploaded, so a cached answer can't
+    # silently go stale against changed data.
     enable_query_cache: bool = True
 
     def __init__(self, **data):

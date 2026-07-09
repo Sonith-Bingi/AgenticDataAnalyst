@@ -166,11 +166,7 @@ def handle_api_error(response, action: str):
     detail = _extract_error_detail(response)
     status = response.status_code
 
-    if status == 401:
-        msg = "Authentication failed. Check the API Auth Token in the sidebar."
-        st.error(f"🔒 {msg}")
-        level = "error"
-    elif status == 400:
+    if status == 400:
         msg = f"Invalid request: {detail}"
         st.warning(f"⚠️ {msg}")
         level = "warning"
@@ -250,11 +246,6 @@ if 'uploaded_tables' not in st.session_state:
     st.session_state.uploaded_tables = []
 if 'session_id' not in st.session_state:
     st.session_state.session_id = ""
-if 'auth_token' not in st.session_state:
-    # No hardcoded default: each deployment issues its own token via the
-    # API_TOKENS env var (see api/auth.py). Optionally pre-fill from an
-    # AUTH_TOKEN Streamlit secret/env var for convenience.
-    st.session_state.auth_token = os.getenv("AUTH_TOKEN", "")
 if 'activity_log' not in st.session_state:
     st.session_state.activity_log = []
 if 'request_timeout' not in st.session_state:
@@ -279,20 +270,6 @@ with st.sidebar:
             check_backend_health()
             st.rerun()
     st.caption(f"Last checked {st.session_state.get('backend_status_checked_at', 'never')} · {API_URL}")
-
-    st.divider()
-
-    st.subheader("Authentication")
-    auth_token = st.text_input(
-        "API Auth Token",
-        value=st.session_state.auth_token,
-        type="password",
-        key="auth_token_input",
-        help="Token issued by the API backend (see its startup logs or API_TOKENS env var)"
-    )
-    st.session_state.auth_token = auth_token
-    if not auth_token:
-        st.warning("Enter an API auth token to query the backend.")
 
     st.divider()
 
@@ -371,7 +348,6 @@ with tab1:
 
     if analyze_button and question and st.session_state.uploaded_tables:
         with st.spinner("Generating SQL query and executing..."):
-            headers = {"Authorization": f"Bearer {auth_token}"}
             data = {
                 "query": question,
                 "session_id": st.session_state.session_id
@@ -380,7 +356,7 @@ with tab1:
 
             try:
                 response = requests.post(
-                    f"{API_URL}/analyze", data=data, headers=headers,
+                    f"{API_URL}/analyze", data=data,
                     timeout=(CONNECT_TIMEOUT_SECONDS, st.session_state.request_timeout),
                 )
                 elapsed = time.monotonic() - start_time
@@ -540,13 +516,11 @@ with tab2:
                         with open(upload_path, "rb") as f:
                             files = {"file": (uploaded_file.name, f)}
                             data = {"table_name": table_name}
-                            headers = {"Authorization": f"Bearer {auth_token}"}
                             try:
                                 response = requests.post(
                                     f"{API_URL}/upload_csv",
                                     files=files,
                                     data=data,
-                                    headers=headers,
                                     timeout=(CONNECT_TIMEOUT_SECONDS, st.session_state.request_timeout),
                                 )
                                 elapsed = time.monotonic() - start_time
@@ -666,7 +640,7 @@ with tab5:
         - Natural language to SQL, with the model's own reasoning shown
         - Configurable LLM provider (Gemini or Groq)
         - Multi-format uploads: CSV, JSON, Parquet, Excel
-        - Per-tenant auth, rate limiting, and query caching
+        - Rate limiting and exact-text query caching
         - Query history + full client-side activity log
         - Export results as CSV or JSON
         """)

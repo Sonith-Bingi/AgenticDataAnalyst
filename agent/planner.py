@@ -19,17 +19,17 @@ class DataAnalystAgent:
         self.last_sql = None
         self.last_reasoning = None
 
-    async def run_agentic_loop(self, user_query, table_map, conversation_history=None, tenant_id=None, cache=None):
+    async def run_agentic_loop(self, user_query, table_map, conversation_history=None, cache=None):
         """
-        `table_map` is the caller's own logical_name -> physical_table_name
-        mapping (tenant-scoped). Generated SQL may only reference tables in
-        this map; SQLValidator rejects and asks the LLM to retry otherwise.
+        `table_map` is logical_name -> physical_table_name (the same name
+        on both sides). Generated SQL may only reference tables in this
+        map; SQLValidator rejects and asks the LLM to retry otherwise.
 
-        `cache` (a core.storage.Storage instance) and `tenant_id` are
-        optional — pass both to enable the exact-text query cache. Only
-        consulted for standalone questions (no conversation_history): a
-        cached answer keyed on question text alone would be wrong for a
-        contextual follow-up like "now just show me the top one".
+        `cache` (a core.storage.Storage instance) is optional — pass it to
+        enable the exact-text query cache. Only consulted for standalone
+        questions (no conversation_history): a cached answer keyed on
+        question text alone would be wrong for a contextual follow-up like
+        "now just show me the top one".
 
         Async so the event loop stays free during the two genuinely slow
         blocking calls per attempt: the LLM's network round-trip (awaited
@@ -49,19 +49,16 @@ class DataAnalystAgent:
         if not table_map:
             return "No tables have been uploaded yet. Upload a CSV before asking questions."
 
-        use_cache = (
-            cache is not None and tenant_id is not None
-            and self.settings.enable_query_cache and not conversation_history
-        )
+        use_cache = cache is not None and self.settings.enable_query_cache and not conversation_history
         question_key = " ".join(user_query.strip().lower().split()) if use_cache else None
         if use_cache:
-            cached = cache.get_cached_result(tenant_id, question_key)
+            cached = cache.get_cached_result(question_key)
             if cached is not None:
-                log_event(self.logger, "query_cache_hit", tenant_id=tenant_id)
+                log_event(self.logger, "query_cache_hit")
                 self.last_sql = cached["sql"]
                 self.last_reasoning = cached["reasoning"]
                 return pd.DataFrame(json.loads(cached["result_json"]))
-            log_event(self.logger, "query_cache_miss", tenant_id=tenant_id)
+            log_event(self.logger, "query_cache_miss")
 
         schema_context = self.spark_engine.get_schema(table_map)
         # Combine system instructions with user query (Gemini doesn't support 'system' role)
@@ -145,7 +142,7 @@ IMPORTANT DATA TYPE HANDLING:
                 self.last_reasoning = parsed.get("reasoning")
                 if use_cache:
                     cache.set_cached_result(
-                        tenant_id, question_key, sql, self.last_reasoning,
+                        question_key, sql, self.last_reasoning,
                         pandas_df.to_json(orient="records"),
                         cached_at=datetime.datetime.now().isoformat(),
                     )

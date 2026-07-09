@@ -57,19 +57,12 @@ def test_write_statements_rejected(sql):
 
 
 def test_unknown_table_rejected():
+    """table_map is the only source of truth for what's queryable -- a
+    table the LLM hallucinated or that was simply never uploaded must be
+    rejected, not silently passed through to Spark."""
     with pytest.raises(ValueError, match="Unknown table"):
         SQLValidator.validate_and_qualify(
-            "SELECT * FROM other_tenants_secret_table", TABLE_MAP, max_rows=1000,
-        )
-
-
-def test_cross_tenant_physical_table_name_rejected():
-    """A query referencing another tenant's physical table name directly
-    (not just their logical name) must still be rejected -- the caller's
-    table_map is the only source of truth for what's queryable."""
-    with pytest.raises(ValueError):
-        SQLValidator.validate_and_qualify(
-            "SELECT * FROM t_other_tenant__customers", TABLE_MAP, max_rows=1000,
+            "SELECT * FROM some_table_that_was_never_uploaded", TABLE_MAP, max_rows=1000,
         )
 
 

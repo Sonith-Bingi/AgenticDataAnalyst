@@ -99,8 +99,7 @@ class SparkExecutionEngine:
     def get_schema(self, table_map: dict) -> str:
         """
         Returns schema text for only the tables in `table_map`
-        (logical_name -> physical_table_name), so a caller never sees another
-        tenant's tables.
+        (logical_name -> physical_table_name).
         """
         schema_info = []
         for logical_name, physical_name in table_map.items():

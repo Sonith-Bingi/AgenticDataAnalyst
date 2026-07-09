@@ -6,9 +6,9 @@ from collections import defaultdict, deque
 class RateLimiter:
     """
     Simple in-process sliding-window rate limiter, keyed by an arbitrary
-    string (tenant_id here). Good enough for a single-process deployment;
-    would need a shared store (e.g. Redis) if this app ever runs multiple
-    API instances behind a load balancer.
+    string. Good enough for a single-process deployment; would need a
+    shared store (e.g. Redis) if this app ever runs multiple API
+    instances behind a load balancer.
     """
 
     def __init__(self, max_requests: int, window_seconds: float):

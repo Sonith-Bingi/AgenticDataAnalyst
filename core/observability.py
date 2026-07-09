@@ -33,7 +33,7 @@ class JsonFormatter(logging.Formatter):
             payload["request_id"] = request_id
         # Any field passed via logger.info(..., extra={...}) that isn't one
         # of the standard LogRecord attributes is app-supplied structured
-        # context (tenant_id, duration_ms, event, etc.) — surface it.
+        # context (duration_ms, row_count, event, etc.) — surface it.
         for key, value in record.__dict__.items():
             if key not in _RESERVED_LOG_RECORD_FIELDS and key != "request_id":
                 payload[key] = value
@@ -65,7 +65,7 @@ def new_request_id() -> str:
 def log_event(logger: logging.Logger, event: str, level=logging.INFO, **fields):
     """
     logger.info() with structured fields instead of an interpolated string,
-    e.g. log_event(logger, "sql_execution_success", tenant_id=t, row_count=n,
+    e.g. log_event(logger, "sql_execution_success", row_count=n,
     duration_ms=42.1) — machine-parseable, and the human-readable `message`
     in the JSON output is just the event name.
     """
@@ -77,7 +77,7 @@ class timed:
     Context manager that measures wall-clock duration and logs a structured
     event on exit, success or failure, e.g.:
 
-        with timed(logger, "sql_execution", tenant_id=tenant_id) as t:
+        with timed(logger, "sql_execution", request_id=request_id) as t:
             df = spark_engine.execute_sql(sql)
             t["row_count"] = len(df)
 

@@ -9,9 +9,9 @@ stub deliberately doesn't re-verify (schema inference, caching thresholds,
 TRY_CAST semantics, LIMIT enforcement, GROUP BY correctness) was manually
 verified against a real Spark session multiple times during development —
 see the project's session history / README for that record. This suite
-tests the application logic around Spark (auth, tenant isolation, SQL
-validation and rewriting, rate limiting, caching, multi-format detection,
-async behavior, error handling), not Spark's own query engine.
+tests the application logic around Spark (SQL validation and rewriting,
+rate limiting, caching, multi-format detection, async behavior, error
+handling), not Spark's own query engine.
 """
 import json
 import sys
@@ -152,7 +152,6 @@ _install_pyspark_stub()
 @pytest.fixture(autouse=True)
 def _isolated_env(monkeypatch, tmp_path):
     """Every test gets a fresh SQLite db, a fresh (stubbed) Spark session, and known env vars."""
-    monkeypatch.setenv("API_TOKENS", "test-token,test-token-2")
     monkeypatch.setenv("GEMINI_API_KEY", "fake-key")
     monkeypatch.setenv("STORAGE_DB_PATH", str(tmp_path / "test.db"))
     monkeypatch.setenv("RATE_LIMIT_REQUESTS", "1000")
@@ -181,11 +180,6 @@ def app_module():
 def client(app_module):
     from fastapi.testclient import TestClient
     return TestClient(app_module.app)
-
-
-@pytest.fixture
-def auth_headers():
-    return {"Authorization": "Bearer test-token"}
 
 
 @pytest.fixture
