@@ -1,5 +1,6 @@
 import os
 import pathlib
+import re
 import streamlit as st
 import tempfile
 import time
@@ -133,6 +134,21 @@ def _api_unreachable_message(api_url: str) -> str:
         f"Cannot reach API at {api_url}. "
         "Set API_URL to your backend URL in Streamlit secrets or environment."
     )
+
+
+def _sanitize_table_name(filename: str) -> str:
+    """
+    Derives a table_name from an uploaded filename that's guaranteed to
+    satisfy the backend's `^[A-Za-z_][A-Za-z0-9_]*$` rule -- replacing
+    spaces/hyphens alone (the old behavior) still let filenames like
+    "2024 sales.csv" (leading digit) or "data (1).csv" (parens) through,
+    which the API would then reject with a raw 400.
+    """
+    stem = pathlib.Path(filename).stem
+    name = re.sub(r"[^A-Za-z0-9_]", "_", stem)
+    if not name or not re.match(r"^[A-Za-z_]", name):
+        name = f"t_{name}"
+    return name
 
 
 # ---------------------------------------------------------------------------
@@ -478,8 +494,7 @@ with tab2:
         any_new_upload = False
 
         for uploaded_file in uploaded_files:
-            base_name = pathlib.Path(uploaded_file.name).stem
-            table_name = base_name.replace(" ", "_").replace("-", "_")
+            table_name = _sanitize_table_name(uploaded_file.name)
             file_ext = pathlib.Path(uploaded_file.name).suffix.lower()
             preview_key = f"preview_{uploaded_file.name}"
             already_processed = preview_key in st.session_state
