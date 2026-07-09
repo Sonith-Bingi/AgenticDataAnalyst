@@ -1,4 +1,5 @@
 import asyncio
+import json
 import logging
 import re
 import os
@@ -155,9 +156,14 @@ async def analyze(query: str = Form(...), session_id: str = Form(None)):
     # row) must become JSON `null`, not literal NaN — Starlette's default
     # JSONResponse encoder rejects NaN outright (ValueError: "Out of range
     # float values are not JSON compliant"), crashing the whole response
-    # instead of returning the row with a null in that cell.
+    # instead of returning the row with a null in that cell. Routing
+    # through pandas' own to_json (rather than .where(pd.notnull(...), None))
+    # is what actually guarantees this: newer pandas versions give CSV
+    # string columns a dedicated string dtype where .where(..., None) can
+    # leave NaN in place instead of coercing to Python None, but to_json
+    # handles NaN -> null correctly regardless of column dtype.
     if hasattr(result, 'to_dict'):
-        result_dict = result.where(pd.notnull(result), None).to_dict(orient='records')
+        result_dict = json.loads(result.to_json(orient='records'))
     else:
         result_dict = str(result)
 
