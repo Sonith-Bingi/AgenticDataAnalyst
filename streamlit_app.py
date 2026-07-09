@@ -253,6 +253,29 @@ def check_backend_health():
     st.session_state.backend_status_checked_at = datetime.now().strftime("%H:%M:%S")
 
 
+def fetch_backend_table_names():
+    """
+    GETs /schema and parses out the currently-registered table names, so
+    the sidebar and "already uploaded" checks reflect what the backend
+    actually has -- not stale browser session_state. This matters because
+    the backend's uploads live in SQLite + Spark on that process, which
+    can be wiped by a restart/redeploy (especially on hosts with an
+    ephemeral disk); without this, the UI would keep claiming a file is
+    "already uploaded" long after the backend has forgotten about it.
+    Returns None (not an empty list) on any failure, so a transient
+    network hiccup doesn't get mistaken for "no tables uploaded" and wipe
+    the sidebar.
+    """
+    try:
+        resp = requests.get(f"{API_URL}/schema", timeout=CONNECT_TIMEOUT_SECONDS)
+        if resp.status_code != 200:
+            return None
+        schema_text = resp.json().get("schema", "") or ""
+        return re.findall(r"Table: (\S+) \|", schema_text)
+    except Exception:
+        return None
+
+
 # ---------------------------------------------------------------------------
 # Session state
 # ---------------------------------------------------------------------------
@@ -268,6 +291,14 @@ if 'request_timeout' not in st.session_state:
     st.session_state.request_timeout = DEFAULT_TIMEOUT_SECONDS
 if 'backend_status' not in st.session_state:
     check_backend_health()
+
+# This is a shared workspace with no per-user isolation (see README), so
+# the table list is refreshed from the backend on every rerun rather than
+# just accumulated client-side -- otherwise this session_state would drift
+# from reality the moment the backend restarts or someone else uploads.
+_live_tables = fetch_backend_table_names()
+if _live_tables is not None:
+    st.session_state.uploaded_tables = _live_tables
 
 # ---------------------------------------------------------------------------
 # Sidebar
@@ -490,14 +521,17 @@ with tab2:
         # isn't interrupted partway through). The `already_processed` guard
         # is what makes that rerun safe: without it, the forced rerun would
         # see the same files still selected in the uploader and re-POST
-        # every one of them again.
+        # every one of them again. It's checked against the live backend
+        # table list (refreshed above), not just local session_state --
+        # otherwise this would keep claiming a file is "already uploaded"
+        # even after a backend restart wiped it, blocking a real re-upload.
         any_new_upload = False
 
         for uploaded_file in uploaded_files:
             table_name = _sanitize_table_name(uploaded_file.name)
             file_ext = pathlib.Path(uploaded_file.name).suffix.lower()
             preview_key = f"preview_{uploaded_file.name}"
-            already_processed = preview_key in st.session_state
+            already_processed = table_name in st.session_state.uploaded_tables
 
             col1, col2 = st.columns([3, 1])
 
