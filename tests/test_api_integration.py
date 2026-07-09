@@ -111,6 +111,28 @@ class TestAnalyze:
         assert resp.status_code == 502
         assert "LLM request failed" in resp.json()["detail"]
 
+    def test_llm_network_error_returns_clean_502_not_a_bare_500(self, client, app_module, monkeypatch):
+        """
+        A raw network-level httpx error (timeout, DNS failure, or --
+        concretely -- an api key with a stray trailing newline producing
+        httpx.LocalProtocolError building the Authorization header) used to
+        propagate straight past generate_sql()'s retry loop uncaught,
+        crashing the request as a bare 500 instead of the same clean 502
+        a bad LLM response gets.
+        """
+        _upload(client, CUSTOMERS_CSV, "c.csv", "customers")
+
+        import httpx
+
+        async def raising_post(self, url, json=None, headers=None):
+            raise httpx.ConnectTimeout("connection timed out")
+
+        monkeypatch.setattr(httpx.AsyncClient, "post", raising_post)
+
+        resp = client.post("/analyze", data={"query": "anything", "session_id": "s1"})
+        assert resp.status_code == 502
+        assert "LLM request failed" in resp.json()["detail"]
+
 
 class TestQueryCache:
     def test_repeated_question_hits_cache_not_the_llm(self, client, fake_llm_response):

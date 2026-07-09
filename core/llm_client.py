@@ -55,8 +55,13 @@ class GeminiClient:
         }
         start = time.monotonic()
         last_response = None
+        last_error = None
         for attempt in range(max_retries):
-            last_response = await self._client.post(self.url, json=payload, headers=headers)
+            try:
+                last_response = await self._client.post(self.url, json=payload, headers=headers)
+            except httpx.HTTPError as e:
+                last_error = f"{type(e).__name__}: {e}"
+                continue
             if last_response.status_code == 200:
                 try:
                     body = last_response.json()
@@ -76,7 +81,7 @@ class GeminiClient:
                         return parsed, raw_text
                 except Exception:
                     continue
-        detail = last_response.text if last_response is not None else "no response"
+        detail = last_response.text if last_response is not None else (last_error or "no response")
         log_event(
             logger, "llm_generation_failed", level=logging.ERROR,
             provider="gemini", model=self.model,
@@ -124,8 +129,13 @@ class GroqClient:
         }
         start = time.monotonic()
         last_response = None
+        last_error = None
         for attempt in range(max_retries):
-            last_response = await self._client.post(self.url, json=payload, headers=headers)
+            try:
+                last_response = await self._client.post(self.url, json=payload, headers=headers)
+            except httpx.HTTPError as e:
+                last_error = f"{type(e).__name__}: {e}"
+                continue
             if last_response.status_code == 200:
                 try:
                     body = last_response.json()
@@ -145,7 +155,7 @@ class GroqClient:
                         return parsed, raw_text
                 except Exception:
                     continue
-        detail = last_response.text if last_response is not None else "no response"
+        detail = last_response.text if last_response is not None else (last_error or "no response")
         log_event(
             logger, "llm_generation_failed", level=logging.ERROR,
             provider="groq", model=self.model,

@@ -8,8 +8,13 @@ class Settings(BaseSettings):
     # core.llm_client.build_llm_client(). Both implement the same
     # generate_sql(messages) -> (parsed, raw_text) interface.
     llm_provider: str = "gemini"
-    gemini_api_key: str = Field(default_factory=lambda: os.getenv("GEMINI_API_KEY", ""))
-    groq_api_key: str = Field(default_factory=lambda: os.getenv("GROQ_API_KEY", ""))
+    # .strip() guards against a trailing newline/space from a copy-pasted
+    # env var value on a host's dashboard -- httpx raises LocalProtocolError
+    # ("Illegal header value") building the Authorization header from a key
+    # like that, which otherwise crashes every request with a raw 500
+    # instead of a clean "invalid key" error.
+    gemini_api_key: str = Field(default_factory=lambda: os.getenv("GEMINI_API_KEY", "").strip())
+    groq_api_key: str = Field(default_factory=lambda: os.getenv("GROQ_API_KEY", "").strip())
     # strict:true JSON-schema enforcement (matching Gemini's guaranteed
     # responseSchema behavior) is currently only supported by these two
     # Groq models; switching to another model means relaxing `strict` in
@@ -63,11 +68,11 @@ class Settings(BaseSettings):
         if "gemini_api_key" not in data:
             gemini_key = os.getenv("GEMINI_API_KEY")
             if gemini_key:
-                data["gemini_api_key"] = gemini_key
+                data["gemini_api_key"] = gemini_key.strip()
         if "groq_api_key" not in data:
             groq_key = os.getenv("GROQ_API_KEY")
             if groq_key:
-                data["groq_api_key"] = groq_key
+                data["groq_api_key"] = groq_key.strip()
         super().__init__(**data)
 
     model_config = ConfigDict(env_file=".env")
